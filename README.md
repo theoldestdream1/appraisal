@@ -1,5 +1,8 @@
 # Appraisal
 
+[![CI](https://github.com/theoldestdream1/appraisal/actions/workflows/ci.yml/badge.svg)](https://github.com/theoldestdream1/appraisal/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 **An open-source epistemic verification layer: it catches ungrounded AI claims before they reach a user.**
 
 Current AI writes with absolute confidence about things it has hallucinated. Appraisal forces AI outputs to *show their receipts — or fall silent.* Every claim in an AI answer is decomposed, checked against the provided sources, scored for groundedness, and either passed, escalated to a human, or abstained on. Every verdict is traceable to a source snippet (a provenance audit trail).
