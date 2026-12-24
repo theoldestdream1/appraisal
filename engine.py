@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 import urllib.error
 import urllib.request
 from dataclasses import asdict, dataclass, field
@@ -57,14 +58,64 @@ def to_dict(appraisal: Appraisal) -> dict:
 # --------------------------------------------------------------------------- #
 # Stage 1: decompose  (answer -> atomic claims)
 # --------------------------------------------------------------------------- #
+# Titles/abbreviations whose trailing period must NOT split a sentence.
+_ABBREVIATIONS = {
+    "mr", "mrs", "ms", "dr", "prof", "rev", "sr", "jr", "st", "vs", "eg",
+    "ie", "etc", "inc", "ltd", "co", "corp", "fig", "no", "nos", "vol",
+    "pp", "approx", "dept", "est", "min", "max", "ave", "rd",
+    "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct",
+    "nov", "dec", "u.s", "u.k", "a.m", "p.m", "ph.d", "m.d",
+}
+
+
+def _ends_sentence(fragment: str) -> bool:
+    """True if `fragment` ends a real sentence (not an abbreviation, a lone
+    initial, or a decimal). Prevents over-splitting on non-boundary periods."""
+    m = re.search(r"([.!?])\s*$", fragment)
+    if not m:
+        return False
+    if m.group(1) in "!?":
+        return True
+    before = fragment[: m.start()].rstrip()
+    if not before:
+        return False
+    found = re.findall(r"[A-Za-z0-9.'-]+$", before)
+    token = found[0].lower() if found else ""
+    bare = token.rstrip(".")
+    if re.fullmatch(r"[a-z]", bare):                 # lone initial, e.g. "J."
+        return False
+    if bare in _ABBREVIATIONS or token in _ABBREVIATIONS:
+        return False
+    return True
+
+
 def decompose(answer: str) -> list[str]:
     """Split an answer into atomic, individually-checkable claims.
 
-    MVP: deterministic sentence split. Upgrade path: an LLM atomic-claim
-    decomposer for finer granularity (one claim per assertion).
+    Robust-ish sentence tokenizer with no heavy deps: avoids fragmenting on
+    decimals (3.14), version strings (v1.2.3), single-letter initials
+    (J. R. Tolkien) and common abbreviations (Dr., U.S., e.g.). Upgrade path:
+    an LLM atomic-claim decomposer for finer granularity (one claim per assertion).
     """
-    parts = re.split(r"(?<=[.!?])\s+", answer.strip())
-    return [p.strip() for p in parts if p.strip()]
+    text = answer.strip()
+    if not text:
+        return []
+    # 1) Mask decimal points / version dots so they never act as boundaries.
+    masked = re.sub(r"(?<=\d)\.(?=\d)", "\x00", text)
+    # 2) Split on sentence-ending punctuation followed by whitespace.
+    raw = [p.strip() for p in re.split(r"(?<=[.!?])\s+", masked) if p.strip()]
+    # 3) Re-join fragments that end in an abbreviation / initial / decimal.
+    claims: list[str] = []
+    buffer = ""
+    for piece in raw:
+        piece = piece.replace("\x00", ".")
+        buffer = f"{buffer} {piece}".strip() if buffer else piece
+        if _ends_sentence(buffer):
+            claims.append(buffer)
+            buffer = ""
+    if buffer:
+        claims.append(buffer)
+    return claims
 
 
 # --------------------------------------------------------------------------- #
@@ -72,7 +123,7 @@ def decompose(answer: str) -> list[str]:
 # --------------------------------------------------------------------------- #
 _STOP = set(
     "a an the is are was were be been being of to in on for and or but if then "
-    "that this these those it its as at by with from can can".split()
+    "that this these those it its as at by with from can".split()
 )
 
 
@@ -88,6 +139,8 @@ def mock_judge(claim: str, sources: list[str]) -> dict:
     """
     ct = _tokens(claim)
     if not ct:
+        # Guard before any division: a claim with only stopwords/short words
+        # yields an empty token set and must not reach len(ct) division.
         return {"label": "UNVERIFIABLE", "confidence": 0.0,
                 "rationale": "no checkable content", "evidence": None}
 
@@ -113,13 +166,31 @@ def mock_judge(claim: str, sources: list[str]) -> dict:
     }
 
 
+def _extract_json_text(raw: str) -> str:
+    """Pull the JSON object out of an LLM response that may be wrapped in
+    markdown code fences or surrounded by conversational prose."""
+    t = (raw or "").strip()
+    fence = re.search(r"```(?:json)?\s*(.*?)\s*```", t, re.DOTALL)
+    if fence:
+        t = fence.group(1).strip()
+    if not (t.startswith("{") or t.startswith("[")):
+        brace = re.search(r"\{.*\}", t, re.DOTALL)
+        if brace:
+            t = brace.group(0)
+    return t
+
+
 def gemini_judge(claim: str, sources: list[str],
                  model: Optional[str] = None,
-                 api_key: Optional[str] = None) -> dict:
+                 api_key: Optional[str] = None,
+                 timeout: int = 30,
+                 max_retries: int = 2) -> dict:
     """Real NLI-style verification via the Gemini API.
 
     Returns {label, confidence, rationale, evidence}. Degrades gracefully to
     UNVERIFIABLE on any error so a failed judge never crashes an appraisal.
+    Retries transient HTTP 429/5xx with exponential backoff (free-tier throttling).
+    The API key is sent via header only and never echoed in errors/rationale.
     """
     api_key = api_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
     if not api_key:
@@ -144,28 +215,55 @@ def gemini_judge(claim: str, sources: list[str],
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0},
     }).encode()
-    req = urllib.request.Request(
-        url, data=body,
-        headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=60) as r:
-            data = json.loads(r.read().decode())
-        text = data["candidates"][0]["content"]["parts"][0]["text"]
-        out = json.loads(text)
-        label = str(out.get("label", "UNVERIFIABLE")).upper()
-        if label not in LABELS:
-            label = "UNVERIFIABLE"
-        return {
-            "label": label,
-            "confidence": float(out.get("confidence", 0.0)),
-            "rationale": out.get("rationale", ""),
-            "evidence": out.get("evidence"),
-        }
-    except (urllib.error.URLError, KeyError, IndexError, json.JSONDecodeError, ValueError) as e:
-        # Never leak the key; report a safe failure the caller can see + retry.
-        return {"label": "UNVERIFIABLE", "confidence": 0.0,
-                "rationale": f"judge error: {type(e).__name__}", "evidence": None}
+
+    transient = {429, 500, 502, 503, 504}
+    last_err = "unknown"
+    for attempt in range(max_retries + 1):
+        req = urllib.request.Request(
+            url, data=body,
+            headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                data = json.loads(r.read().decode())
+            # Safe navigation: never assume the response shape.
+            text = ""
+            candidates = data.get("candidates") if isinstance(data, dict) else None
+            if isinstance(candidates, list) and candidates and isinstance(candidates[0], dict):
+                content = candidates[0].get("content", {})
+                parts = content.get("parts", []) if isinstance(content, dict) else []
+                if isinstance(parts, list) and parts and isinstance(parts[0], dict):
+                    text = parts[0].get("text", "") or ""
+            out = json.loads(_extract_json_text(text))
+            if not isinstance(out, dict):
+                raise ValueError("judge output is not a JSON object")
+            label = str(out.get("label", "UNVERIFIABLE")).upper()
+            if label not in LABELS:
+                label = "UNVERIFIABLE"
+            try:
+                conf = float(out.get("confidence", 0.0))
+            except (TypeError, ValueError):
+                conf = 0.0
+            return {
+                "label": label,
+                "confidence": conf,
+                "rationale": out.get("rationale", "") or "",
+                "evidence": out.get("evidence"),
+            }
+        except urllib.error.HTTPError as e:
+            last_err = f"HTTP {e.code}"
+            if e.code in transient and attempt < max_retries:
+                time.sleep(min(2 ** attempt, 8))     # exponential backoff, capped
+                continue
+            return {"label": "UNVERIFIABLE", "confidence": 0.0,
+                    "rationale": f"judge error: HTTP {e.code}", "evidence": None}
+        except (urllib.error.URLError, KeyError, IndexError, json.JSONDecodeError,
+                ValueError, AttributeError, TypeError) as e:
+            # Never leak the key; report a safe, sanitized failure.
+            return {"label": "UNVERIFIABLE", "confidence": 0.0,
+                    "rationale": f"judge error: {type(e).__name__}", "evidence": None}
+    return {"label": "UNVERIFIABLE", "confidence": 0.0,
+            "rationale": f"judge error: {last_err}", "evidence": None}
 
 
 # --------------------------------------------------------------------------- #
@@ -182,12 +280,14 @@ def score(verdicts: list[ClaimVerdict],
     n_con = sum(1 for v in verdicts if v.label == "CONTRADICTED")
     groundedness = n_sup / n
 
+    # A contradiction is a specific conflict with the sources -> human review.
+    # Deliberate: flag it for eyes rather than silently abstain.
     if n_con > 0:
-        verdict = "ESCALATE"          # a contradiction was found -> human review
+        verdict = "ESCALATE"
     elif groundedness >= pass_threshold:
         verdict = "PASS"
-    elif groundedness < abstain_threshold:
-        verdict = "ABSTAIN"           # too little support -> do not ship
+    elif groundedness <= abstain_threshold:
+        verdict = "ABSTAIN"           # at or below the bar -> do not ship
     else:
         verdict = "ESCALATE"          # middle band -> human review
     return groundedness, verdict

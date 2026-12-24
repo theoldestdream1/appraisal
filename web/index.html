@@ -146,6 +146,35 @@
 <script>
 const $ = (id) => document.getElementById(id);
 
+// Resolve + validate the API base URL. Only http(s) is allowed (blocks
+// javascript:/data: style schemes). Defaults to same-origin when the dashboard
+// is served by the API itself, else localhost. Asks for explicit confirmation on
+// a non-local host so a user never silently ships their answer/sources to an
+// arbitrary server. Returns the cleaned base, or null if invalid/declined.
+function resolveApiBase(raw) {
+  let base = (raw || "").trim().replace(/\/+$/, "");
+  if (!base) base = "http://localhost:8000";
+  let u;
+  try { u = new URL(base); } catch (e) { return null; }
+  if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+  const local = ["localhost", "127.0.0.1", "::1", window.location.hostname];
+  if (!local.includes(u.hostname)) {
+    if (!window.confirm("Send this data to a non-local API host (" + u.hostname + ")? Only continue if you trust it.")) {
+      return null;
+    }
+  }
+  return base;
+}
+
+// Default the API field to same-origin when the dashboard is served over http(s),
+// else keep the localhost default from the markup.
+(function initApiBase() {
+  const el = $("api");
+  if (el && (window.location.protocol === "http:" || window.location.protocol === "https:")) {
+    el.value = window.location.origin;
+  }
+})();
+
 const EXAMPLE = {
   answer: "GreenLeaf Clinic is open Monday to Friday from 9am to 5pm. Patients can book appointments by phone or through the website. The clinic was founded in 1987 and has received three national healthcare awards.",
   sources: [
@@ -164,13 +193,18 @@ $("example").onclick = () => {
 $("run").onclick = async () => {
   const answer = $("answer").value.trim();
   const sources = $("sources").value.split("\n").map(s => s.trim()).filter(Boolean);
-  const api = $("api").value.trim().replace(/\/$/, "");
   const judge = $("judge").value;
   $("error").textContent = "";
   $("result").style.display = "none";
 
   if (!answer || sources.length === 0) {
     $("error").textContent = "Enter an answer and at least one source.";
+    return;
+  }
+
+  const api = resolveApiBase($("api").value);
+  if (!api) {
+    $("error").textContent = "Invalid API base URL — must be http:// or https:// (a non-local host requires confirmation).";
     return;
   }
 
@@ -202,7 +236,9 @@ function render(d) {
   badge.textContent = d.verdict;
   badge.className = "badge " + d.verdict;
 
-  const pct = Math.round(d.groundedness * 100);
+  // Clamp to 0-100 and coerce to a number so a malformed/out-of-range
+  // groundedness value can never push the gauge bar outside its track.
+  const pct = Math.max(0, Math.min(100, Math.round((Number(d.groundedness) || 0) * 100)));
   $("fill").style.width = pct + "%";
   $("gaugePct").textContent = pct + "%";
 
@@ -226,7 +262,7 @@ function render(d) {
     div.innerHTML =
       `<div class="top"><div class="text">${escapeHtml(v.claim)}</div>` +
       `<span class="pill ${v.label}">${v.label}</span></div>` +
-      `<div class="meta">confidence ${v.confidence.toFixed(2)} · ${escapeHtml(v.rationale || "")}</div>` +
+      `<div class="meta">confidence ${Number(v.confidence).toFixed(2)} · ${escapeHtml(v.rationale || "")}</div>` +
       (v.evidence ? `<div class="evidence">evidence: ${escapeHtml(v.evidence)}</div>` : "");
     claimsEl.appendChild(div);
   });

@@ -1,4 +1,6 @@
 # Core engine (engine.py, demo.py) needs no third-party deps - Python stdlib only.
-# REST API:
-fastapi>=0.110
-uvicorn>=0.27
+# REST API (api.py):
+fastapi>=0.110,<1.0
+uvicorn>=0.27,<1.0
+# API test suite (test_api.py uses fastapi.testclient, which is backed by httpx):
+httpx>=0.27,<1.0

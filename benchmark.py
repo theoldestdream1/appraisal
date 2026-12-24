@@ -2,8 +2,9 @@
 
 Runs a claim-verification judge against a labeled seed dataset and reports
 accuracy + per-class precision/recall/F1 + a confusion matrix. Judge errors
-(rate limits, missing key) are reported separately and excluded from accuracy
-so the numbers are never silently corrupted.
+(rate limits, missing key) are reported as a FIRST-CLASS reliability metric —
+error rate + accuracy over ALL cases — so failures are never hidden behind a
+flattering "scored-only" accuracy.
 
 Usage:
   python3 benchmark.py --judge mock
@@ -12,7 +13,6 @@ Usage:
 import argparse
 import json
 import time
-from collections import defaultdict
 from pathlib import Path
 
 from engine import LABELS, gemini_judge, mock_judge
@@ -31,12 +31,20 @@ def is_error(result):
 
 
 def evaluate(cases_results):
-    """cases_results: list of (gold_label, predicted_label_or_None)."""
+    """cases_results: list of (gold_label, predicted_label_or_None).
+
+    Reports accuracy two ways so errors are never hidden:
+      - accuracy:           correct / scored   (infra errors excluded)
+      - accuracy_over_total: correct / total   (errors count as not-correct)
+    plus error_rate as a first-class reliability metric.
+    """
     total = len(cases_results)
     errors = sum(1 for _, p in cases_results if p is None)
     scored = [(g, p) for g, p in cases_results if p is not None]
     correct = sum(1 for g, p in scored if g == p)
     accuracy = correct / len(scored) if scored else 0.0
+    accuracy_over_total = correct / total if total else 0.0
+    error_rate = errors / total if total else 0.0
 
     per_class = {}
     for L in LABELS:
@@ -57,6 +65,8 @@ def evaluate(cases_results):
     return {
         "total": total, "scored": len(scored), "errors": errors,
         "correct": correct, "accuracy": round(accuracy, 3),
+        "accuracy_over_total": round(accuracy_over_total, 3),
+        "error_rate": round(error_rate, 3),
         "per_class": per_class, "confusion": confusion,
     }
 
@@ -97,8 +107,11 @@ def main():
           f"dataset={data.get('name','?')} v{data.get('version','?')}")
     print("=" * 66)
     print(f"cases: {metrics['total']}   scored: {metrics['scored']}   "
-          f"judge errors: {metrics['errors']}")
-    print(f"accuracy: {metrics['accuracy']:.1%}  ({metrics['correct']}/{metrics['scored']})")
+          f"judge errors: {metrics['errors']} ({metrics['error_rate']:.1%} error rate)")
+    print(f"accuracy (over scored):    {metrics['accuracy']:.1%}  "
+          f"({metrics['correct']}/{metrics['scored']})")
+    print(f"accuracy (over ALL cases): {metrics['accuracy_over_total']:.1%}  "
+          f"({metrics['correct']}/{metrics['total']})  <- errors count as not-correct")
 
     print("\nper-class (precision / recall / F1):")
     for L in LABELS:
@@ -115,7 +128,7 @@ def main():
 
     wrong = [r for r in results if not r["correct"]]
     if wrong:
-        print(f"\nmisclassifications ({len(wrong)}):")
+        print(f"\nmisclassifications / errors ({len(wrong)}):")
         for r in wrong:
             tag = "ERROR" if r["error"] else f"{r['gold']}->{r['predicted']}"
             print(f"  [{r['id']}] ({r['category']}) {tag}: {r['claim'][:64]}")

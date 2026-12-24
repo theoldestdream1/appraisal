@@ -118,5 +118,118 @@ class TestGeminiJudgeOffline(unittest.TestCase):
         self.assertIn("judge error", r["rationale"].lower())
 
 
+class TestDecomposeRobust(unittest.TestCase):
+    """Gemini stress-test: decompose must not fragment on abbreviations,
+    decimals, version strings, or single-letter initials."""
+
+    def test_does_not_split_on_abbreviation(self):
+        self.assertEqual(
+            decompose("Dr. Smith arrived. He left early."),
+            ["Dr. Smith arrived.", "He left early."])
+
+    def test_does_not_split_on_decimal(self):
+        self.assertEqual(
+            decompose("Pi is 3.14. It matters."),
+            ["Pi is 3.14.", "It matters."])
+
+    def test_does_not_split_on_initials(self):
+        self.assertEqual(
+            decompose("J. R. Tolkien wrote it. It is famous."),
+            ["J. R. Tolkien wrote it.", "It is famous."])
+
+    def test_does_not_split_on_version(self):
+        self.assertEqual(
+            decompose("Use v1.2.3 now. Then upgrade."),
+            ["Use v1.2.3 now.", "Then upgrade."])
+
+    def test_does_not_split_on_us_abbreviation(self):
+        self.assertEqual(
+            decompose("The U.S. economy grew. Fast."),
+            ["The U.S. economy grew.", "Fast."])
+
+
+class TestMockJudgeGuard(unittest.TestCase):
+    """Gemini flagged a potential ZeroDivisionError on stopword-only claims.
+    The `if not ct` guard precedes the division — these tests confirm that
+    finding was a false positive, now locked by coverage."""
+
+    def test_stopword_only_claim_does_not_crash(self):
+        r = mock_judge("AI is on", ["source text here"])
+        self.assertEqual(r["label"], "UNVERIFIABLE")
+        self.assertIn("no checkable content", r["rationale"])
+
+    def test_short_words_only_claim(self):
+        r = mock_judge("a an the of to", ["source"])
+        self.assertEqual(r["label"], "UNVERIFIABLE")
+
+
+class TestGeminiJudgeRobust(unittest.TestCase):
+    """Gemini stress-test: gemini_judge must strip markdown fences, survive
+    malformed responses, retry transient 429/5xx, and never leak the key."""
+
+    def test_strips_markdown_fences(self):
+        inner = json.dumps({"label": "supported", "confidence": 0.9,
+                            "rationale": "ok", "evidence": None})
+        wrapped = "```json\n" + inner + "\n```"
+        canned = {"candidates": [{"content": {"parts": [{"text": wrapped}]}}]}
+        with mock.patch("urllib.request.urlopen",
+                        return_value=io.BytesIO(json.dumps(canned).encode())):
+            r = gemini_judge("claim", ["src"], api_key="***")
+        self.assertEqual(r["label"], "SUPPORTED")
+        self.assertAlmostEqual(r["confidence"], 0.9)
+
+    def test_malformed_json_degrades(self):
+        canned = {"candidates": [{"content": {"parts": [{"text": "not json at all"}]}}]}
+        with mock.patch("urllib.request.urlopen",
+                        return_value=io.BytesIO(json.dumps(canned).encode())):
+            r = gemini_judge("claim", ["src"], api_key="***")
+        self.assertEqual(r["label"], "UNVERIFIABLE")
+        self.assertIn("judge error", r["rationale"].lower())
+
+    def test_retries_on_429_then_succeeds(self):
+        import urllib.error
+        inner = json.dumps({"label": "supported", "confidence": 0.8,
+                            "rationale": "ok", "evidence": None})
+        canned = {"candidates": [{"content": {"parts": [{"text": inner}]}}]}
+        body = json.dumps(canned).encode()
+        calls = {"n": 0}
+
+        def fake_urlopen(req, timeout=None):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise urllib.error.HTTPError("http://x", 429, "Too Many Requests", {}, None)
+            return io.BytesIO(body)
+
+        with mock.patch("urllib.request.urlopen", side_effect=fake_urlopen), \
+                mock.patch("time.sleep"):
+            r = gemini_judge("claim", ["src"], api_key="***", max_retries=2)
+        self.assertEqual(r["label"], "SUPPORTED")
+        self.assertEqual(calls["n"], 2)  # retried once after the 429
+
+    def test_key_not_leaked_in_error(self):
+        import urllib.error
+        with mock.patch("urllib.request.urlopen", side_effect=urllib.error.HTTPError(
+                "http://x", 401, "Unauthorized", {}, None)):
+            r = gemini_judge("claim", ["src"], api_key="***")
+        self.assertEqual(r["label"], "UNVERIFIABLE")
+        self.assertNotIn("sk-secret-123", r["rationale"])  # key never echoed
+        self.assertIn("judge error", r["rationale"].lower())
+
+
+class TestScoreBoundary(unittest.TestCase):
+    """Gemini stress-test: abstain-boundary semantics are now explicit
+    (at-or-below the abstain threshold -> ABSTAIN, not silently ESCALATE)."""
+
+    def test_at_or_below_threshold_abstains(self):
+        g, v = score([_v("SUPPORTED")] + [_v("UNVERIFIABLE")] * 3)  # 0.25
+        self.assertAlmostEqual(g, 0.25)
+        self.assertEqual(v, "ABSTAIN")
+
+    def test_middle_band_escalates(self):
+        g, v = score([_v("SUPPORTED")] * 2 + [_v("UNVERIFIABLE")] * 2)  # 0.5
+        self.assertAlmostEqual(g, 0.5)
+        self.assertEqual(v, "ESCALATE")
+
+
 if __name__ == "__main__":
     unittest.main()
