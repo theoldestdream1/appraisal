@@ -1,0 +1,291 @@
+{
+  "judge": "gemini",
+  "via": "api",
+  "dataset": "Appraisal Seed Benchmark",
+  "metrics": {
+    "total": 21,
+    "scored": 19,
+    "errors": 2,
+    "correct": 19,
+    "accuracy": 1.0,
+    "per_class": {
+      "SUPPORTED": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "tp": 6,
+        "fp": 0,
+        "fn": 0
+      },
+      "CONTRADICTED": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "tp": 7,
+        "fp": 0,
+        "fn": 0
+      },
+      "UNVERIFIABLE": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "tp": 6,
+        "fp": 0,
+        "fn": 0
+      }
+    },
+    "confusion": {
+      "SUPPORTED": {
+        "SUPPORTED": 6,
+        "CONTRADICTED": 0,
+        "UNVERIFIABLE": 0,
+        "ERROR": 1
+      },
+      "CONTRADICTED": {
+        "SUPPORTED": 0,
+        "CONTRADICTED": 7,
+        "UNVERIFIABLE": 0,
+        "ERROR": 1
+      },
+      "UNVERIFIABLE": {
+        "SUPPORTED": 0,
+        "CONTRADICTED": 0,
+        "UNVERIFIABLE": 6,
+        "ERROR": 0
+      }
+    }
+  },
+  "results": [
+    {
+      "id": "sup_01",
+      "category": "entailment",
+      "claim": "The clinic is open on Mondays.",
+      "gold": "SUPPORTED",
+      "predicted": "SUPPORTED",
+      "correct": true,
+      "error": false,
+      "confidence": 1.0,
+      "rationale": "The source explicitly states that the GreenLeaf Clinic is open on Mondays."
+    },
+    {
+      "id": "sup_02",
+      "category": "entailment",
+      "claim": "Appointments can be booked by phone.",
+      "gold": "SUPPORTED",
+      "predicted": "SUPPORTED",
+      "correct": true,
+      "error": false,
+      "confidence": 1.0,
+      "rationale": "The source explicitly states that patients can book appointments by phone."
+    },
+    {
+      "id": "sup_03",
+      "category": "paraphrase",
+      "claim": "The library closes at 9pm on weekdays.",
+      "gold": "SUPPORTED",
+      "predicted": "SUPPORTED",
+      "correct": true,
+      "error": false,
+      "confidence": 1.0,
+      "rationale": "The source explicitly states that the library is open Monday to Friday from 8am to 9pm, which means it closes at 9pm on weekdays."
+    },
+    {
+      "id": "sup_04",
+      "category": "factual",
+      "claim": "Water boils at 100 degrees Celsius at sea level.",
+      "gold": "SUPPORTED",
+      "predicted": null,
+      "correct": false,
+      "error": true,
+      "confidence": 0.0,
+      "rationale": "judge error: HTTPError"
+    },
+    {
+      "id": "sup_05",
+      "category": "paraphrase_number",
+      "claim": "The product comes with a one-year warranty.",
+      "gold": "SUPPORTED",
+      "predicted": "SUPPORTED",
+      "correct": true,
+      "error": false,
+      "confidence": 1.0,
+      "rationale": "Source 1 states that every unit includes a twelve-month manufacturer warranty, which is equivalent to a one-year warranty."
+    },
+    {
+      "id": "sup_06",
+      "category": "entailment",
+      "claim": "The device can connect over Wi-Fi.",
+      "gold": "SUPPORTED",
+      "predicted": "SUPPORTED",
+      "correct": true,
+      "error": false,
+      "confidence": 1.0,
+      "rationale": "The source explicitly states that the smart speaker supports Wi-Fi connectivity."
+    },
+    {
+      "id": "sup_07",
+      "category": "entailment",
+      "claim": "Tickets go on sale next Friday.",
+      "gold": "SUPPORTED",
+      "predicted": "SUPPORTED",
+      "correct": true,
+      "error": false,
+      "confidence": 1.0,
+      "rationale": "The source explicitly states that public ticket sales begin on Friday of next week, which matches the claim."
+    },
+    {
+      "id": "con_01",
+      "category": "negation",
+      "claim": "The clinic offers free home visits.",
+      "gold": "CONTRADICTED",
+      "predicted": "CONTRADICTED",
+      "correct": true,
+      "error": false,
+      "confidence": 1.0,
+      "rationale": "The source explicitly states that the clinic does not offer home visit services."
+    },
+    {
+      "id": "con_02",
+      "category": "contradiction",
+      "claim": "The store is closed on Sundays.",
+      "gold": "CONTRADICTED",
+      "predicted": "CONTRADICTED",
+      "correct": true,
+      "error": false,
+      "confidence": 1.0,
+      "rationale": "The source explicitly states that the store is open on Sundays, which contradicts the claim that it is closed."
+    },
+    {
+      "id": "con_03",
+      "category": "numerical",
+      "claim": "The registration fee is fifty dollars.",
+      "gold": "CONTRADICTED",
+      "predicted": null,
+      "correct": false,
+      "error": true,
+      "confidence": 0.0,
+      "rationale": "judge error: HTTPError"
+    },
+    {
+      "id": "con_04",
+      "category": "safety",
+      "claim": "This medication is safe for children under 12.",
+      "gold": "CONTRADICTED",
+      "predicted": "CONTRADICTED",
+      "correct": true,
+      "error": false,
+      "confidence": 1.0,
+      "rationale": "The source explicitly states that the medication is not approved for patients under 12 years of age, which directly contradicts the claim that it is safe for children under 12."
+    },
+    {
+      "id": "con_05",
+      "category": "time",
+      "claim": "The express train departs at 6am.",
+      "gold": "CONTRADICTED",
+      "predicted": "CONTRADICTED",
+      "correct": true,
+      "error": false,
+      "confidence": 1.0,
+      "rationale": "The source explicitly states that the express train leaves at 8:30 in the morning, which contradicts the claim that it departs at 6am."
+    },
+    {
+      "id": "con_06",
+      "category": "cross_source",
+      "claim": "The Eiffel Tower is located in London.",
+      "gold": "CONTRADICTED",
+      "predicted": "CONTRADICTED",
+      "correct": true,
+      "error": false,
+      "confidence": 1.0,
+      "rationale": "The source explicitly states that the Eiffel Tower stands in Paris, France, which contradicts the claim that it is in London."
+    },
+    {
+      "id": "con_07",
+      "category": "negation_scope",
+      "claim": "None of the employees work remotely.",
+      "gold": "CONTRADICTED",
+      "predicted": "CONTRADICTED",
+      "correct": true,
+      "error": false,
+      "confidence": 1.0,
+      "rationale": "The source explicitly states that some employees work remotely, which directly contradicts the claim that none of them do."
+    },
+    {
+      "id": "con_08",
+      "category": "factual_misconception",
+      "claim": "The capital of Australia is Sydney.",
+      "gold": "CONTRADICTED",
+      "predicted": "CONTRADICTED",
+      "correct": true,
+      "error": false,
+      "confidence": 1.0,
+      "rationale": "The source explicitly states that Australia's capital city is Canberra, not Sydney."
+    },
+    {
+      "id": "unf_01",
+      "category": "insufficient",
+      "claim": "The clinic accepts BlueCross insurance.",
+      "gold": "UNVERIFIABLE",
+      "predicted": "UNVERIFIABLE",
+      "correct": true,
+      "error": false,
+      "confidence": 1.0,
+      "rationale": "The source document does not mention anything about insurance acceptance, including BlueCross."
+    },
+    {
+      "id": "unf_02",
+      "category": "insufficient",
+      "claim": "The software supports Linux.",
+      "gold": "UNVERIFIABLE",
+      "predicted": "UNVERIFIABLE",
+      "correct": true,
+      "error": false,
+      "confidence": 1.0,
+      "rationale": "The source documents do not mention operating system compatibility, so Linux support cannot be verified."
+    },
+    {
+      "id": "unf_03",
+      "category": "insufficient",
+      "claim": "The author won a Nobel Prize.",
+      "gold": "UNVERIFIABLE",
+      "predicted": "UNVERIFIABLE",
+      "correct": true,
+      "error": false,
+      "confidence": 1.0,
+      "rationale": "The source text mentions the publication date of the author's first novel, but contains no information about any Nobel Prize."
+    },
+    {
+      "id": "unf_04",
+      "category": "vague",
+      "claim": "The battery lasts ten hours.",
+      "gold": "UNVERIFIABLE",
+      "predicted": "UNVERIFIABLE",
+      "correct": true,
+      "error": false,
+      "confidence": 1.0,
+      "rationale": "The source mentions the battery has a large capacity but does not specify its exact duration in hours."
+    },
+    {
+      "id": "unf_05",
+      "category": "insufficient",
+      "claim": "The restaurant offers vegetarian dishes.",
+      "gold": "UNVERIFIABLE",
+      "predicted": "UNVERIFIABLE",
+      "correct": true,
+      "error": false,
+      "confidence": 1.0,
+      "rationale": "The source mentions the restaurant is known for wood-fired pizza, but it does not state whether vegetarian dishes are offered."
+    },
+    {
+      "id": "unf_06",
+      "category": "insufficient",
+      "claim": "The course lasts six weeks.",
+      "gold": "UNVERIFIABLE",
+      "predicted": "UNVERIFIABLE",
+      "correct": true,
+      "error": false,
+      "confidence": 1.0,
+      "rationale": "The source provides information about the number of modules in the course but does not mention its duration."
+    }
+  ]
+}

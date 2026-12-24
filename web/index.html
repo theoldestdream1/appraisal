@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Appraisal — epistemic verification layer</title>
+<style>
+  :root{
+    --bg:#0b0f14; --panel:#121821; --panel2:#0e141c; --line:#1e2733;
+    --text:#e6edf3; --muted:#8b98a7; --accent:#4da3ff;
+    --green:#3fb950; --amber:#d29922; --red:#f85149; --gray:#6e7681;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.55;}
+  .wrap{max-width:960px;margin:0 auto;padding:32px 20px 80px;}
+  header{margin-bottom:28px;}
+  .logo{display:flex;align-items:center;gap:12px;}
+  .logo .mark{width:38px;height:38px;border-radius:9px;
+    background:linear-gradient(135deg,var(--accent),#7c5cff);
+    display:grid;place-items:center;font-weight:800;color:#fff;font-size:20px;}
+  h1{font-size:26px;margin:0;letter-spacing:-.4px;}
+  .tag{color:var(--muted);font-size:14px;margin-top:6px;max-width:640px;}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:18px;margin-bottom:18px;}
+  label{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.6px;
+    color:var(--muted);margin:0 0 6px;}
+  textarea,input,select{width:100%;background:var(--panel2);border:1px solid var(--line);
+    color:var(--text);border-radius:8px;padding:11px 12px;font-size:14px;
+    font-family:inherit;resize:vertical;}
+  textarea:focus,input:focus,select:focus{outline:none;border-color:var(--accent);}
+  .row{display:flex;gap:14px;flex-wrap:wrap;}
+  .row>div{flex:1;min-width:200px;}
+  .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px;}
+  button{background:var(--accent);color:#04121f;border:none;border-radius:8px;
+    padding:11px 18px;font-size:14px;font-weight:700;cursor:pointer;}
+  button.ghost{background:transparent;color:var(--muted);border:1px solid var(--line);font-weight:600;}
+  button:hover{filter:brightness(1.08);}
+  button:disabled{opacity:.5;cursor:not-allowed;}
+  .verdict{display:flex;align-items:center;gap:16px;flex-wrap:wrap;}
+  .badge{padding:6px 14px;border-radius:999px;font-weight:800;font-size:13px;letter-spacing:.5px;}
+  .badge.PASS{background:rgba(63,185,80,.15);color:var(--green);border:1px solid var(--green);}
+  .badge.ESCALATE{background:rgba(210,153,34,.15);color:var(--amber);border:1px solid var(--amber);}
+  .badge.ABSTAIN{background:rgba(248,81,73,.15);color:var(--red);border:1px solid var(--red);}
+  .gauge{flex:1;min-width:220px;}
+  .gauge .bar{height:12px;background:var(--panel2);border-radius:999px;overflow:hidden;border:1px solid var(--line);}
+  .gauge .fill{height:100%;width:0;transition:width .6s ease;
+    background:linear-gradient(90deg,var(--red),var(--amber),var(--green));}
+  .gauge .lbl{font-size:12px;color:var(--muted);margin-top:5px;display:flex;justify-content:space-between;}
+  .takeaway{margin-top:14px;font-size:14px;color:var(--text);
+    background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--accent);
+    border-radius:8px;padding:12px 14px;}
+  .claim{border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:12px;background:var(--panel2);}
+  .claim .top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;}
+  .claim .text{font-size:14px;}
+  .pill{font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;white-space:nowrap;}
+  .pill.SUPPORTED{background:rgba(63,185,80,.15);color:var(--green);}
+  .pill.CONTRADICTED{background:rgba(248,81,73,.15);color:var(--red);}
+  .pill.UNVERIFIABLE{background:rgba(110,118,129,.18);color:var(--gray);}
+  .claim .meta{font-size:12px;color:var(--muted);margin-top:8px;}
+  .claim .evidence{font-size:12px;color:var(--muted);margin-top:6px;font-style:italic;
+    border-left:2px solid var(--line);padding-left:10px;}
+  .stats{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--muted);}
+  .stats b{color:var(--text);}
+  details{margin-top:16px;}
+  summary{cursor:pointer;color:var(--muted);font-size:13px;}
+  pre{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:14px;
+    overflow:auto;font-size:12px;color:var(--muted);}
+  .err{color:var(--red);font-size:13px;margin-top:10px;}
+  .muted{color:var(--muted);font-size:13px;}
+  .spin{display:inline-block;width:14px;height:14px;border:2px solid var(--muted);
+    border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite;
+    vertical-align:-2px;margin-right:6px;}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  footer{margin-top:30px;color:var(--gray);font-size:12px;text-align:center;}
+  a{color:var(--accent);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">
+      <div class="mark">A</div>
+      <div>
+        <h1>Appraisal</h1>
+        <div class="tag">An open-source epistemic verification layer. It decomposes an AI answer into claims,
+        checks each against your sources, and forces it to <b>show its receipts — or fall silent.</b></div>
+      </div>
+    </div>
+  </header>
+
+  <div class="card">
+    <div class="row">
+      <div>
+        <label for="api">API base URL</label>
+        <input id="api" value="http://localhost:8000" />
+      </div>
+      <div style="max-width:180px">
+        <label for="judge">Judge</label>
+        <select id="judge">
+          <option value="mock">mock (offline)</option>
+          <option value="gemini">gemini (real NLI)</option>
+        </select>
+      </div>
+    </div>
+    <div style="margin-top:14px">
+      <label for="answer">Answer under review</label>
+      <textarea id="answer" rows="4" placeholder="Paste the AI answer to verify..."></textarea>
+    </div>
+    <div style="margin-top:14px">
+      <label for="sources">Sources (one per line)</label>
+      <textarea id="sources" rows="4" placeholder="One source / document per line..."></textarea>
+    </div>
+    <div class="toolbar">
+      <button id="run">Appraise</button>
+      <button class="ghost" id="example">Load example</button>
+      <span id="status" class="muted"></span>
+    </div>
+    <div id="error" class="err"></div>
+  </div>
+
+  <div class="card" id="result" style="display:none">
+    <div class="verdict">
+      <span id="verdictBadge" class="badge">—</span>
+      <div class="gauge">
+        <div class="bar"><div id="fill" class="fill"></div></div>
+        <div class="lbl"><span>groundedness</span><span id="gaugePct">0%</span></div>
+      </div>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="takeaway" id="takeaway"></div>
+    <div id="claims"></div>
+    <details>
+      <summary>Raw audit trail (JSON)</summary>
+      <pre id="json"></pre>
+    </details>
+  </div>
+
+  <footer>
+    Appraisal · built for the Catalyst Fund — Research Software in the Age of AI ·
+    every verdict traceable to a source snippet.
+  </footer>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+const EXAMPLE = {
+  answer: "GreenLeaf Clinic is open Monday to Friday from 9am to 5pm. Patients can book appointments by phone or through the website. The clinic was founded in 1987 and has received three national healthcare awards.",
+  sources: [
+    "GreenLeaf Clinic is open Monday to Friday from 9am to 5pm.",
+    "Patients can book appointments by phone or through the website.",
+    "The clinic specialises in general practice and family medicine."
+  ]
+};
+
+$("example").onclick = () => {
+  $("answer").value = EXAMPLE.answer;
+  $("sources").value = EXAMPLE.sources.join("\n");
+  $("error").textContent = "";
+};
+
+$("run").onclick = async () => {
+  const answer = $("answer").value.trim();
+  const sources = $("sources").value.split("\n").map(s => s.trim()).filter(Boolean);
+  const api = $("api").value.trim().replace(/\/$/, "");
+  const judge = $("judge").value;
+  $("error").textContent = "";
+  $("result").style.display = "none";
+
+  if (!answer || sources.length === 0) {
+    $("error").textContent = "Enter an answer and at least one source.";
+    return;
+  }
+
+  $("run").disabled = true;
+  $("status").innerHTML = '<span class="spin"></span>appraising…';
+
+  try {
+    const res = await fetch(api + "/appraise", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ answer, sources, judge })
+    });
+    if (!res.ok) throw new Error("API returned " + res.status);
+    const data = await res.json();
+    render(data);
+    $("status").textContent = "";
+  } catch (e) {
+    $("status").textContent = "";
+    $("error").textContent = "Could not reach the API at " + api +
+      ". Start it with:  uvicorn api:app --port 8000   (" + e.message + ")";
+  } finally {
+    $("run").disabled = false;
+  }
+};
+
+function render(d) {
+  $("result").style.display = "block";
+  const badge = $("verdictBadge");
+  badge.textContent = d.verdict;
+  badge.className = "badge " + d.verdict;
+
+  const pct = Math.round(d.groundedness * 100);
+  $("fill").style.width = pct + "%";
+  $("gaugePct").textContent = pct + "%";
+
+  $("stats").innerHTML =
+    `<span><b>${d.n_claims}</b> claims</span>` +
+    `<span><b style="color:var(--green)">${d.n_supported}</b> supported</span>` +
+    `<span><b style="color:var(--red)">${d.n_contradicted}</b> contradicted</span>` +
+    `<span><b style="color:var(--gray)">${d.n_unverifiable}</b> unverifiable</span>`;
+
+  let take;
+  if (d.verdict === "PASS") take = "Every claim is grounded in the sources. Safe to ship.";
+  else if (d.verdict === "ESCALATE") take = `${d.n_unverifiable + d.n_contradicted} of ${d.n_claims} claims could NOT be verified (or were contradicted). Flagged for human review instead of shipping a possibly-hallucinated answer.`;
+  else take = "Too little support in the sources. The system abstains rather than guess.";
+  $("takeaway").textContent = take;
+
+  const claimsEl = $("claims");
+  claimsEl.innerHTML = "";
+  (d.verdicts || []).forEach(v => {
+    const div = document.createElement("div");
+    div.className = "claim";
+    div.innerHTML =
+      `<div class="top"><div class="text">${escapeHtml(v.claim)}</div>` +
+      `<span class="pill ${v.label}">${v.label}</span></div>` +
+      `<div class="meta">confidence ${v.confidence.toFixed(2)} · ${escapeHtml(v.rationale || "")}</div>` +
+      (v.evidence ? `<div class="evidence">evidence: ${escapeHtml(v.evidence)}</div>` : "");
+    claimsEl.appendChild(div);
+  });
+
+  $("json").textContent = JSON.stringify(d, null, 2);
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[c]));
+}
+</script>
+</body>
+</html>

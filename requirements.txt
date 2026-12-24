@@ -1,0 +1,4 @@
+# Core engine (engine.py, demo.py) needs no third-party deps - Python stdlib only.
+# REST API:
+fastapi>=0.110
+uvicorn>=0.27

@@ -1,0 +1,290 @@
+{
+  "judge": "mock",
+  "dataset": "Appraisal Seed Benchmark",
+  "metrics": {
+    "total": 21,
+    "scored": 21,
+    "errors": 0,
+    "correct": 9,
+    "accuracy": 0.429,
+    "per_class": {
+      "SUPPORTED": {
+        "precision": 0.429,
+        "recall": 0.429,
+        "f1": 0.429,
+        "tp": 3,
+        "fp": 4,
+        "fn": 4
+      },
+      "CONTRADICTED": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 8
+      },
+      "UNVERIFIABLE": {
+        "precision": 0.429,
+        "recall": 1.0,
+        "f1": 0.6,
+        "tp": 6,
+        "fp": 8,
+        "fn": 0
+      }
+    },
+    "confusion": {
+      "SUPPORTED": {
+        "SUPPORTED": 3,
+        "CONTRADICTED": 0,
+        "UNVERIFIABLE": 4,
+        "ERROR": 0
+      },
+      "CONTRADICTED": {
+        "SUPPORTED": 4,
+        "CONTRADICTED": 0,
+        "UNVERIFIABLE": 4,
+        "ERROR": 0
+      },
+      "UNVERIFIABLE": {
+        "SUPPORTED": 0,
+        "CONTRADICTED": 0,
+        "UNVERIFIABLE": 6,
+        "ERROR": 0
+      }
+    }
+  },
+  "results": [
+    {
+      "id": "sup_01",
+      "category": "entailment",
+      "claim": "The clinic is open on Mondays.",
+      "gold": "SUPPORTED",
+      "predicted": "SUPPORTED",
+      "correct": true,
+      "error": false,
+      "confidence": 0.83,
+      "rationale": "lexical overlap 67% with best source (mock judge)"
+    },
+    {
+      "id": "sup_02",
+      "category": "entailment",
+      "claim": "Appointments can be booked by phone.",
+      "gold": "SUPPORTED",
+      "predicted": "SUPPORTED",
+      "correct": true,
+      "error": false,
+      "confidence": 0.83,
+      "rationale": "lexical overlap 67% with best source (mock judge)"
+    },
+    {
+      "id": "sup_03",
+      "category": "paraphrase",
+      "claim": "The library closes at 9pm on weekdays.",
+      "gold": "SUPPORTED",
+      "predicted": "UNVERIFIABLE",
+      "correct": false,
+      "error": false,
+      "confidence": 0.4,
+      "rationale": "lexical overlap 50% with best source (mock judge)"
+    },
+    {
+      "id": "sup_04",
+      "category": "factual",
+      "claim": "Water boils at 100 degrees Celsius at sea level.",
+      "gold": "SUPPORTED",
+      "predicted": "SUPPORTED",
+      "correct": true,
+      "error": false,
+      "confidence": 0.99,
+      "rationale": "lexical overlap 100% with best source (mock judge)"
+    },
+    {
+      "id": "sup_05",
+      "category": "paraphrase_number",
+      "claim": "The product comes with a one-year warranty.",
+      "gold": "SUPPORTED",
+      "predicted": "UNVERIFIABLE",
+      "correct": false,
+      "error": false,
+      "confidence": 0.2,
+      "rationale": "lexical overlap 20% with best source (mock judge)"
+    },
+    {
+      "id": "sup_06",
+      "category": "entailment",
+      "claim": "The device can connect over Wi-Fi.",
+      "gold": "SUPPORTED",
+      "predicted": "UNVERIFIABLE",
+      "correct": false,
+      "error": false,
+      "confidence": 0.2,
+      "rationale": "lexical overlap 0% with best source (mock judge)"
+    },
+    {
+      "id": "sup_07",
+      "category": "entailment",
+      "claim": "Tickets go on sale next Friday.",
+      "gold": "SUPPORTED",
+      "predicted": "UNVERIFIABLE",
+      "correct": false,
+      "error": false,
+      "confidence": 0.4,
+      "rationale": "lexical overlap 50% with best source (mock judge)"
+    },
+    {
+      "id": "con_01",
+      "category": "negation",
+      "claim": "The clinic offers free home visits.",
+      "gold": "CONTRADICTED",
+      "predicted": "UNVERIFIABLE",
+      "correct": false,
+      "error": false,
+      "confidence": 0.4,
+      "rationale": "lexical overlap 40% with best source (mock judge)"
+    },
+    {
+      "id": "con_02",
+      "category": "contradiction",
+      "claim": "The store is closed on Sundays.",
+      "gold": "CONTRADICTED",
+      "predicted": "SUPPORTED",
+      "correct": false,
+      "error": false,
+      "confidence": 0.83,
+      "rationale": "lexical overlap 67% with best source (mock judge)"
+    },
+    {
+      "id": "con_03",
+      "category": "numerical",
+      "claim": "The registration fee is fifty dollars.",
+      "gold": "CONTRADICTED",
+      "predicted": "SUPPORTED",
+      "correct": false,
+      "error": false,
+      "confidence": 0.88,
+      "rationale": "lexical overlap 75% with best source (mock judge)"
+    },
+    {
+      "id": "con_04",
+      "category": "safety",
+      "claim": "This medication is safe for children under 12.",
+      "gold": "CONTRADICTED",
+      "predicted": "UNVERIFIABLE",
+      "correct": false,
+      "error": false,
+      "confidence": 0.4,
+      "rationale": "lexical overlap 50% with best source (mock judge)"
+    },
+    {
+      "id": "con_05",
+      "category": "time",
+      "claim": "The express train departs at 6am.",
+      "gold": "CONTRADICTED",
+      "predicted": "UNVERIFIABLE",
+      "correct": false,
+      "error": false,
+      "confidence": 0.4,
+      "rationale": "lexical overlap 50% with best source (mock judge)"
+    },
+    {
+      "id": "con_06",
+      "category": "cross_source",
+      "claim": "The Eiffel Tower is located in London.",
+      "gold": "CONTRADICTED",
+      "predicted": "UNVERIFIABLE",
+      "correct": false,
+      "error": false,
+      "confidence": 0.4,
+      "rationale": "lexical overlap 50% with best source (mock judge)"
+    },
+    {
+      "id": "con_07",
+      "category": "negation_scope",
+      "claim": "None of the employees work remotely.",
+      "gold": "CONTRADICTED",
+      "predicted": "SUPPORTED",
+      "correct": false,
+      "error": false,
+      "confidence": 0.88,
+      "rationale": "lexical overlap 75% with best source (mock judge)"
+    },
+    {
+      "id": "con_08",
+      "category": "factual_misconception",
+      "claim": "The capital of Australia is Sydney.",
+      "gold": "CONTRADICTED",
+      "predicted": "SUPPORTED",
+      "correct": false,
+      "error": false,
+      "confidence": 0.83,
+      "rationale": "lexical overlap 67% with best source (mock judge)"
+    },
+    {
+      "id": "unf_01",
+      "category": "insufficient",
+      "claim": "The clinic accepts BlueCross insurance.",
+      "gold": "UNVERIFIABLE",
+      "predicted": "UNVERIFIABLE",
+      "correct": true,
+      "error": false,
+      "confidence": 0.2,
+      "rationale": "lexical overlap 25% with best source (mock judge)"
+    },
+    {
+      "id": "unf_02",
+      "category": "insufficient",
+      "claim": "The software supports Linux.",
+      "gold": "UNVERIFIABLE",
+      "predicted": "UNVERIFIABLE",
+      "correct": true,
+      "error": false,
+      "confidence": 0.2,
+      "rationale": "lexical overlap 0% with best source (mock judge)"
+    },
+    {
+      "id": "unf_03",
+      "category": "insufficient",
+      "claim": "The author won a Nobel Prize.",
+      "gold": "UNVERIFIABLE",
+      "predicted": "UNVERIFIABLE",
+      "correct": true,
+      "error": false,
+      "confidence": 0.2,
+      "rationale": "lexical overlap 25% with best source (mock judge)"
+    },
+    {
+      "id": "unf_04",
+      "category": "vague",
+      "claim": "The battery lasts ten hours.",
+      "gold": "UNVERIFIABLE",
+      "predicted": "UNVERIFIABLE",
+      "correct": true,
+      "error": false,
+      "confidence": 0.2,
+      "rationale": "lexical overlap 25% with best source (mock judge)"
+    },
+    {
+      "id": "unf_05",
+      "category": "insufficient",
+      "claim": "The restaurant offers vegetarian dishes.",
+      "gold": "UNVERIFIABLE",
+      "predicted": "UNVERIFIABLE",
+      "correct": true,
+      "error": false,
+      "confidence": 0.2,
+      "rationale": "lexical overlap 25% with best source (mock judge)"
+    },
+    {
+      "id": "unf_06",
+      "category": "insufficient",
+      "claim": "The course lasts six weeks.",
+      "gold": "UNVERIFIABLE",
+      "predicted": "UNVERIFIABLE",
+      "correct": true,
+      "error": false,
+      "confidence": 0.2,
+      "rationale": "lexical overlap 25% with best source (mock judge)"
+    }
+  ]
+}

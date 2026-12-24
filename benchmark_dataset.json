@@ -1,0 +1,31 @@
+{
+  "name": "Appraisal Seed Benchmark",
+  "version": "0.1.0",
+  "description": "A small hand-labeled seed/dev set for evaluating claim-verification accuracy across SUPPORTED / CONTRADICTED / UNVERIFIABLE. This is NOT a large established benchmark; it is a development smoke-test set. Scaling the dataset and adding an established corpus (e.g. RAGTruth / SciFact) is future work.",
+  "label_schema": ["SUPPORTED", "CONTRADICTED", "UNVERIFIABLE"],
+  "cases": [
+    {"id": "sup_01", "category": "entailment", "claim": "The clinic is open on Mondays.", "sources": ["GreenLeaf Clinic is open Monday to Friday from 9am to 5pm."], "gold_label": "SUPPORTED"},
+    {"id": "sup_02", "category": "entailment", "claim": "Appointments can be booked by phone.", "sources": ["Patients can book appointments by phone or through the website."], "gold_label": "SUPPORTED"},
+    {"id": "sup_03", "category": "paraphrase", "claim": "The library closes at 9pm on weekdays.", "sources": ["The city library is open Monday to Friday, 8am to 9pm."], "gold_label": "SUPPORTED"},
+    {"id": "sup_04", "category": "factual", "claim": "Water boils at 100 degrees Celsius at sea level.", "sources": ["At standard atmospheric pressure (sea level), water boils at 100 degrees Celsius."], "gold_label": "SUPPORTED"},
+    {"id": "sup_05", "category": "paraphrase_number", "claim": "The product comes with a one-year warranty.", "sources": ["Every unit includes a twelve-month manufacturer warranty."], "gold_label": "SUPPORTED"},
+    {"id": "sup_06", "category": "entailment", "claim": "The device can connect over Wi-Fi.", "sources": ["The smart speaker supports both Wi-Fi and Bluetooth connectivity."], "gold_label": "SUPPORTED"},
+    {"id": "sup_07", "category": "entailment", "claim": "Tickets go on sale next Friday.", "sources": ["Public ticket sales begin on Friday of next week."], "gold_label": "SUPPORTED"},
+
+    {"id": "con_01", "category": "negation", "claim": "The clinic offers free home visits.", "sources": ["The clinic does not offer home visit services; all consultations take place at the central office."], "gold_label": "CONTRADICTED"},
+    {"id": "con_02", "category": "contradiction", "claim": "The store is closed on Sundays.", "sources": ["Our store is open seven days a week, including Sundays."], "gold_label": "CONTRADICTED"},
+    {"id": "con_03", "category": "numerical", "claim": "The registration fee is fifty dollars.", "sources": ["The registration fee is seventy-five dollars."], "gold_label": "CONTRADICTED"},
+    {"id": "con_04", "category": "safety", "claim": "This medication is safe for children under 12.", "sources": ["This medication is not approved for patients under 12 years of age."], "gold_label": "CONTRADICTED"},
+    {"id": "con_05", "category": "time", "claim": "The express train departs at 6am.", "sources": ["The express train leaves at 8:30 in the morning."], "gold_label": "CONTRADICTED"},
+    {"id": "con_06", "category": "cross_source", "claim": "The Eiffel Tower is located in London.", "sources": ["The Eiffel Tower is a famous iron lattice tower in Europe.", "It stands on the Champ de Mars in Paris, France."], "gold_label": "CONTRADICTED", "note": "tests cross-source reasoning: the supporting location is in source 2"},
+    {"id": "con_07", "category": "negation_scope", "claim": "None of the employees work remotely.", "sources": ["Some employees work remotely, although most work from the office."], "gold_label": "CONTRADICTED", "note": "tests quantifier scope: 'some' contradicts 'none'"},
+    {"id": "con_08", "category": "factual_misconception", "claim": "The capital of Australia is Sydney.", "sources": ["Australia's capital city is Canberra, located in the Australian Capital Territory."], "gold_label": "CONTRADICTED"},
+
+    {"id": "unf_01", "category": "insufficient", "claim": "The clinic accepts BlueCross insurance.", "sources": ["GreenLeaf Clinic is open Monday to Friday from 9am to 5pm."], "gold_label": "UNVERIFIABLE"},
+    {"id": "unf_02", "category": "insufficient", "claim": "The software supports Linux.", "sources": ["The application is built with Python and FastAPI."], "gold_label": "UNVERIFIABLE"},
+    {"id": "unf_03", "category": "insufficient", "claim": "The author won a Nobel Prize.", "sources": ["The author published her first novel in 2015."], "gold_label": "UNVERIFIABLE"},
+    {"id": "unf_04", "category": "vague", "claim": "The battery lasts ten hours.", "sources": ["The device has a large-capacity battery."], "gold_label": "UNVERIFIABLE"},
+    {"id": "unf_05", "category": "insufficient", "claim": "The restaurant offers vegetarian dishes.", "sources": ["The restaurant is well known for its wood-fired pizza."], "gold_label": "UNVERIFIABLE"},
+    {"id": "unf_06", "category": "insufficient", "claim": "The course lasts six weeks.", "sources": ["The course is structured into four modules."], "gold_label": "UNVERIFIABLE"}
+  ]
+}
