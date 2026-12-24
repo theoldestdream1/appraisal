@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run unit tests
+        run: python -m unittest -v test_engine
+
+      - name: Build wheel
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build --wheel
+          ls -la dist/
+
+      - name: Verify wheel installs + imports
+        run: |
+          python -m pip install dist/*.whl
+          cd /tmp
+          python -c "import engine; print('installed wheel OK - engine public API:', sorted(n for n in dir(engine) if not n.startswith('_'))[:8])"
