@@ -4,153 +4,309 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Appraisal — epistemic verification layer</title>
+<meta name="description" content="An open-source epistemic verification layer. Decomposes an AI answer into claims, checks each against your sources, and forces it to show its receipts — or fall silent." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a0a0c'/%3E%3Crect x='3.5' y='3.5' width='57' height='57' rx='11' fill='none' stroke='%23c8f04a' stroke-opacity='.4'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='38' font-weight='600' fill='%23c8f04a' text-anchor='middle'%3EA%3C/text%3E%3C/svg%3E" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
 <style>
+  /* ============================== TOKENS ==============================
+     Dark resting state: near-black base, tint-elevation (not shadow).
+     One sharp brand accent (acid lime) + semantic verdict colors that
+     carry meaning. Type = Fraunces (display) / IBM Plex Sans (prose) /
+     IBM Plex Mono (the receipts). Double-bezel radii: outer > inner.   */
   :root{
-    --bg:#0b0f14; --panel:#121821; --panel2:#0e141c; --line:#1e2733;
-    --text:#e6edf3; --muted:#8b98a7; --accent:#4da3ff;
-    --green:#3fb950; --amber:#d29922; --red:#f85149; --gray:#6e7681;
+    --bg:#0a0a0c; --bg-2:#0e0e13; --raise:#141419; --raise-2:#1a1a21;
+    --line:#23232c; --line-soft:#1b1b23;
+    --text:#ececf1; --text-dim:#a3a3ae; --text-mute:#6d6d78;
+    --brand:#c8f04a; --brand-ink:#0a0a0c;
+    --ok:#34d399; --bad:#f85149; --warn:#f0b429; --mute:#8b98a7;
+    --display:"Fraunces",Georgia,"Times New Roman",serif;
+    --sans:"IBM Plex Sans","Segoe UI",Helvetica,Arial,sans-serif;
+    --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --spring:cubic-bezier(0.32,0.72,0,1);
+    --ease-out:cubic-bezier(0.16,1,0.3,1);
+    --r-out:22px; --r-in:15px;
   }
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--text);
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-    line-height:1.55;}
-  .wrap{max-width:960px;margin:0 auto;padding:32px 20px 80px;}
-  header{margin-bottom:28px;}
-  .logo{display:flex;align-items:center;gap:12px;}
-  .logo .mark{width:38px;height:38px;border-radius:9px;
-    background:linear-gradient(135deg,var(--accent),#7c5cff);
-    display:grid;place-items:center;font-weight:800;color:#fff;font-size:20px;}
-  h1{font-size:26px;margin:0;letter-spacing:-.4px;}
-  .tag{color:var(--muted);font-size:14px;margin-top:6px;max-width:640px;}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;
-    padding:18px;margin-bottom:18px;}
-  label{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.6px;
-    color:var(--muted);margin:0 0 6px;}
-  textarea,input,select{width:100%;background:var(--panel2);border:1px solid var(--line);
-    color:var(--text);border-radius:8px;padding:11px 12px;font-size:14px;
-    font-family:inherit;resize:vertical;}
-  textarea:focus,input:focus,select:focus{outline:none;border-color:var(--accent);}
-  .row{display:flex;gap:14px;flex-wrap:wrap;}
-  .row>div{flex:1;min-width:200px;}
-  .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px;}
-  button{background:var(--accent);color:#04121f;border:none;border-radius:8px;
-    padding:11px 18px;font-size:14px;font-weight:700;cursor:pointer;}
-  button.ghost{background:transparent;color:var(--muted);border:1px solid var(--line);font-weight:600;}
-  button:hover{filter:brightness(1.08);}
-  button:disabled{opacity:.5;cursor:not-allowed;}
-  .verdict{display:flex;align-items:center;gap:16px;flex-wrap:wrap;}
-  .badge{padding:6px 14px;border-radius:999px;font-weight:800;font-size:13px;letter-spacing:.5px;}
-  .badge.PASS{background:rgba(63,185,80,.15);color:var(--green);border:1px solid var(--green);}
-  .badge.ESCALATE{background:rgba(210,153,34,.15);color:var(--amber);border:1px solid var(--amber);}
-  .badge.ABSTAIN{background:rgba(248,81,73,.15);color:var(--red);border:1px solid var(--red);}
-  .gauge{flex:1;min-width:220px;}
-  .gauge .bar{height:12px;background:var(--panel2);border-radius:999px;overflow:hidden;border:1px solid var(--line);}
-  .gauge .fill{height:100%;width:0;transition:width .6s ease;
-    background:linear-gradient(90deg,var(--red),var(--amber),var(--green));}
-  .gauge .lbl{font-size:12px;color:var(--muted);margin-top:5px;display:flex;justify-content:space-between;}
-  .takeaway{margin-top:14px;font-size:14px;color:var(--text);
-    background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--accent);
-    border-radius:8px;padding:12px 14px;}
-  .claim{border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:12px;background:var(--panel2);}
-  .claim .top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;}
-  .claim .text{font-size:14px;}
-  .pill{font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;white-space:nowrap;}
-  .pill.SUPPORTED{background:rgba(63,185,80,.15);color:var(--green);}
-  .pill.CONTRADICTED{background:rgba(248,81,73,.15);color:var(--red);}
-  .pill.UNVERIFIABLE{background:rgba(110,118,129,.18);color:var(--gray);}
-  .claim .meta{font-size:12px;color:var(--muted);margin-top:8px;}
-  .claim .evidence{font-size:12px;color:var(--muted);margin-top:6px;font-style:italic;
-    border-left:2px solid var(--line);padding-left:10px;}
-  .stats{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--muted);}
-  .stats b{color:var(--text);}
-  details{margin-top:16px;}
-  summary{cursor:pointer;color:var(--muted);font-size:13px;}
-  pre{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:14px;
-    overflow:auto;font-size:12px;color:var(--muted);}
-  .err{color:var(--red);font-size:13px;margin-top:10px;}
-  .muted{color:var(--muted);font-size:13px;}
-  .spin{display:inline-block;width:14px;height:14px;border:2px solid var(--muted);
-    border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite;
-    vertical-align:-2px;margin-right:6px;}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);
+    line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden;}
+
+  /* atmosphere: layered radial mesh + faint film grain (cheap, painted once) */
+  .aura{position:fixed;inset:0;z-index:-2;pointer-events:none;
+    background:
+      radial-gradient(58% 46% at 12% -4%, rgba(200,240,74,.10), transparent 62%),
+      radial-gradient(46% 38% at 102% 6%, rgba(52,211,153,.07), transparent 58%),
+      radial-gradient(90% 70% at 50% 118%, rgba(26,26,33,.55), transparent 70%);}
+  .grain{position:fixed;inset:0;z-index:60;pointer-events:none;opacity:.035;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");}
+
+  .wrap{max-width:980px;margin:0 auto;padding:clamp(28px,5vw,56px) 20px 96px;position:relative;z-index:1;}
+
+  /* ============================== MASTHEAD ============================== */
+  .eyebrow{display:inline-flex;align-items:center;gap:9px;font-family:var(--mono);
+    font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--brand);
+    border:1px solid var(--line);border-radius:999px;padding:7px 14px;background:rgba(200,240,74,.04);}
+  .eyebrow .dot{width:6px;height:6px;border-radius:50%;background:var(--brand);
+    box-shadow:0 0 0 0 rgba(200,240,74,.5);animation:pulse 2.6s var(--ease-out) infinite;}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(200,240,74,.45)}70%{box-shadow:0 0 0 9px rgba(200,240,74,0)}100%{box-shadow:0 0 0 0 rgba(200,240,74,0)}}
+
+  .brandline{display:flex;align-items:center;gap:16px;margin:22px 0 0;}
+  .mark{flex:none;width:52px;height:52px;border-radius:15px;display:grid;place-items:center;
+    font-family:var(--display);font-weight:600;font-size:28px;color:var(--brand);
+    background:var(--raise);border:1px solid rgba(200,240,74,.35);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.05);}
+  .wordmark{font-family:var(--display);font-weight:600;margin:0;
+    font-size:clamp(2.7rem,7.4vw,4.8rem);letter-spacing:-.035em;line-height:.92;
+    font-variation-settings:"opsz" 144;}
+  .tagline{color:var(--text-dim);font-size:clamp(15px,2.4vw,17px);max-width:620px;
+    margin:20px 0 0;line-height:1.65;}
+  .tagline em{color:var(--text);font-style:italic;font-family:var(--display);font-weight:500;}
+  .rule{height:1px;background:linear-gradient(90deg,var(--line),transparent);margin:34px 0 0;border:0;}
+
+  /* ============================== DOUBLE-BEZEL ==============================
+     outer shell (tint + hairline + large radius) wrapping an inner core
+     (own bg + inset highlight + mathematically smaller radius).            */
+  .bezel{background:var(--raise);border:1px solid var(--line);border-radius:var(--r-out);padding:9px;}
+  .bezel>.core{background:var(--bg-2);border:1px solid var(--line-soft);border-radius:var(--r-in);
+    padding:clamp(20px,4vw,34px);box-shadow:inset 0 1px 0 rgba(255,255,255,.045);}
+
+  .console{margin-top:34px;}
+  .field{margin-top:18px;}
+  .field:first-child{margin-top:0;}
+  .flabel{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--text-mute);margin:0 0 8px;}
+  .row{display:flex;gap:16px;flex-wrap:wrap;}
+  .row>.field{flex:1;min-width:210px;margin-top:0;}
+  input,textarea,select{width:100%;background:var(--bg);border:1px solid var(--line);
+    color:var(--text);border-radius:12px;padding:12px 14px;font-family:var(--mono);
+    font-size:13.5px;resize:vertical;transition:border-color .2s var(--ease-out),box-shadow .2s var(--ease-out);}
+  textarea{line-height:1.6;}
+  input::placeholder,textarea::placeholder{color:var(--text-mute);}
+  input:focus,textarea:focus,select:focus{outline:none;border-color:var(--brand);
+    box-shadow:0 0 0 3px rgba(200,240,74,.14);}
+  select{appearance:none;cursor:pointer;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' stroke='%236d6d78' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 14px center;padding-right:36px;}
+
+  .toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:24px;}
+
+  /* magnetic button + button-in-button (arrow in its own circular wrapper) */
+  .btn{position:relative;display:inline-flex;align-items:center;gap:13px;
+    font-family:var(--mono);font-weight:600;font-size:14px;letter-spacing:.01em;
+    background:var(--brand);color:var(--brand-ink);border:none;border-radius:14px;
+    padding:12px 12px 12px 22px;cursor:pointer;
+    transform:translate3d(var(--mx,0px),var(--my,0px),0) scale(var(--sc,1));
+    transition:transform .28s var(--spring),filter .25s var(--ease-out),box-shadow .25s var(--ease-out);
+    box-shadow:0 8px 26px -12px rgba(200,240,74,.5);will-change:transform;}
+  .btn:hover{filter:brightness(1.06);}
+  .btn:active{--sc:.96;}
+  .btn:disabled{opacity:.5;cursor:not-allowed;box-shadow:none;}
+  .btn .arrow{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;
+    background:rgba(10,10,12,.16);transition:transform .3s var(--spring);}
+  .btn:hover .arrow{transform:translate(3px,-3px) scale(1.08);}
+  .btn svg{width:15px;height:15px;display:block;}
+  .btn.ghost{background:transparent;color:var(--text-dim);border:1px solid var(--line);
+    box-shadow:none;padding:12px 20px;font-weight:500;}
+  .btn.ghost:hover{color:var(--text);border-color:var(--text-mute);filter:none;}
+
+  .status{font-family:var(--mono);font-size:13px;color:var(--text-mute);}
+  .spin{display:inline-block;width:13px;height:13px;border:2px solid var(--text-mute);
+    border-top-color:var(--brand);border-radius:50%;animation:sp .8s linear infinite;
+    vertical-align:-2px;margin-right:7px;}
   @keyframes sp{to{transform:rotate(360deg)}}
-  footer{margin-top:30px;color:var(--gray);font-size:12px;text-align:center;}
-  a{color:var(--accent);}
+  .err{color:var(--bad);font-family:var(--mono);font-size:13px;margin-top:14px;line-height:1.5;}
+
+  /* ============================== VERDICT HERO ============================== */
+  #result{margin-top:26px;}
+  #result[hidden]{display:none;}
+  #result.revealed{animation:rise .7s var(--ease-out) both;}
+  @keyframes rise{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+
+  .verdict-hero{display:grid;grid-template-columns:1.05fr .95fr;gap:clamp(24px,4vw,44px);
+    align-items:center;}
+  .verdict-left{min-width:0;}
+  .kicker{font-family:var(--mono);font-size:11px;letter-spacing:.2em;text-transform:uppercase;
+    color:var(--text-mute);margin:0 0 14px;}
+  .verdict-badge{display:inline-block;font-family:var(--mono);font-weight:600;font-size:15px;
+    letter-spacing:.14em;text-transform:uppercase;padding:11px 20px;border-radius:999px;border:1px solid;}
+  .verdict-badge.pop{animation:pop .62s var(--spring) both;}
+  @keyframes pop{0%{transform:scale(.55);opacity:0}60%{transform:scale(1.04)}100%{transform:scale(1);opacity:1}}
+  .verdict-badge.pass{color:var(--ok);border-color:rgba(52,211,153,.45);background:rgba(52,211,153,.11);}
+  .verdict-badge.escalate{color:var(--warn);border-color:rgba(240,180,41,.45);background:rgba(240,180,41,.11);}
+  .verdict-badge.abstain{color:var(--bad);border-color:rgba(248,81,73,.45);background:rgba(248,81,73,.11);}
+  .takeaway{margin-top:20px;font-size:15px;color:var(--text-dim);line-height:1.65;max-width:46ch;}
+  .takeaway b{color:var(--text);font-weight:600;}
+
+  .groundedness{text-align:right;}
+  .g-num{font-family:var(--display);font-weight:600;line-height:.86;letter-spacing:-.045em;
+    font-size:clamp(4.2rem,15vw,8.4rem);font-variation-settings:"opsz" 144;}
+  .g-num-val.pass{color:var(--ok)} .g-num-val.escalate{color:var(--warn)} .g-num-val.abstain{color:var(--bad)}
+  .g-pct{font-size:.34em;color:var(--text-mute);letter-spacing:0;margin-left:.06em;}
+  .g-label{font-family:var(--mono);font-size:11px;letter-spacing:.2em;text-transform:uppercase;
+    color:var(--text-mute);margin:10px 0 14px;}
+  .gauge .bar{height:10px;background:var(--bg);border:1px solid var(--line);border-radius:999px;overflow:hidden;}
+  .gauge .fill{height:100%;width:0;border-radius:999px;
+    background:linear-gradient(90deg,var(--bad),var(--warn),var(--ok));
+    transition:width 1.05s var(--spring);}
+
+  .stats{display:flex;gap:10px 26px;flex-wrap:wrap;margin-top:30px;padding-top:24px;
+    border-top:1px solid var(--line-soft);font-family:var(--mono);font-size:13px;color:var(--text-mute);}
+  .stat b{font-family:var(--display);font-size:22px;font-weight:600;color:var(--text);
+    margin-right:7px;letter-spacing:-.02em;}
+  .stat.ok b{color:var(--ok)} .stat.bad b{color:var(--bad)} .stat.mute b{color:var(--mute)}
+
+  /* claim cards: staggered fade-up-with-blur, revealed via IntersectionObserver */
+  .claims{margin-top:8px;}
+  .claim{background:var(--raise);border:1px solid var(--line);border-radius:16px;padding:5px;
+    margin-top:12px;opacity:0;transform:translateY(20px);filter:blur(7px);
+    transition:opacity .7s var(--ease-out),transform .7s var(--ease-out),filter .7s var(--ease-out);}
+  .claim.in{opacity:1;transform:none;filter:none;}
+  .claim-core{background:var(--bg-2);border:1px solid var(--line-soft);border-radius:12px;
+    padding:15px 17px;box-shadow:inset 0 1px 0 rgba(255,255,255,.03);}
+  .claim-top{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;}
+  .claim-text{font-size:14.5px;color:var(--text);line-height:1.55;}
+  .pill{flex:none;font-family:var(--mono);font-size:10.5px;font-weight:600;letter-spacing:.09em;
+    padding:5px 11px;border-radius:999px;white-space:nowrap;}
+  .pill.SUPPORTED{color:var(--ok);background:rgba(52,211,153,.13);}
+  .pill.CONTRADICTED{color:var(--bad);background:rgba(248,81,73,.13);}
+  .pill.UNVERIFIABLE{color:var(--mute);background:rgba(139,152,110,.16);background:rgba(139,152,167,.15);}
+  .claim-meta{font-family:var(--mono);font-size:12px;color:var(--text-mute);margin-top:10px;line-height:1.55;}
+  .claim-meta b{color:var(--text-dim);font-weight:600;}
+  .claim-evidence{font-family:var(--mono);font-size:12px;color:var(--text-dim);margin-top:10px;
+    font-style:italic;border-left:2px solid rgba(200,240,74,.4);padding-left:12px;line-height:1.55;}
+  .claim-evidence::before{content:"receipt · ";color:var(--brand);font-style:normal;letter-spacing:.04em;}
+
+  .audit{margin-top:22px;}
+  .audit summary{cursor:pointer;font-family:var(--mono);font-size:12.5px;letter-spacing:.06em;
+    color:var(--text-mute);list-style:none;display:inline-flex;align-items:center;gap:8px;}
+  .audit summary::-webkit-details-marker{display:none;}
+  .audit summary::before{content:"▸";color:var(--brand);transition:transform .25s var(--spring);}
+  .audit[open] summary::before{transform:rotate(90deg);}
+  .audit pre{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:16px;
+    overflow:auto;font-family:var(--mono);font-size:12px;color:var(--text-dim);margin:14px 0 0;
+    line-height:1.55;max-height:340px;}
+
+  footer{margin-top:44px;color:var(--text-mute);font-family:var(--mono);font-size:12px;
+    text-align:center;line-height:1.7;}
+  footer a{color:var(--brand);text-decoration:none;border-bottom:1px solid rgba(200,240,74,.3);}
+  :focus-visible{outline:2px solid var(--brand);outline-offset:3px;border-radius:4px;}
+
+  /* ============================== MOTION / A11Y ============================== */
+  @media (prefers-reduced-motion:no-preference){
+    .masthead{animation:rise .8s var(--ease-out) both;}
+    .console{animation:rise .8s var(--ease-out) .1s both;}
+    footer{animation:rise .8s var(--ease-out) .2s both;}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;
+      transition-duration:.001ms !important;}
+    .claim{opacity:1 !important;transform:none !important;filter:none !important;}
+    .eyebrow .dot{animation:none;}
+  }
+  @media (max-width:720px){
+    .verdict-hero{grid-template-columns:1fr;gap:26px;}
+    .groundedness{text-align:left;}
+    .brandline{gap:13px;}
+    .mark{width:44px;height:44px;font-size:23px;border-radius:13px;}
+    .stats{gap:8px 20px;}
+  }
 </style>
 </head>
 <body>
+<div class="aura" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+
 <div class="wrap">
-  <header>
-    <div class="logo">
-      <div class="mark">A</div>
-      <div>
-        <h1>Appraisal</h1>
-        <div class="tag">An open-source epistemic verification layer. It decomposes an AI answer into claims,
-        checks each against your sources, and forces it to <b>show its receipts — or fall silent.</b></div>
-      </div>
+  <header class="masthead">
+    <div class="eyebrow"><span class="dot"></span>Epistemic Verification Layer</div>
+    <div class="brandline">
+      <div class="mark" aria-hidden="true">A</div>
+      <h1 class="wordmark">Appraisal</h1>
     </div>
+    <p class="tagline">It decomposes an AI answer into claims, checks each against your sources,
+      and forces it to <em>show its receipts — or fall silent.</em></p>
+    <hr class="rule" />
   </header>
 
-  <div class="card">
-    <div class="row">
-      <div>
-        <label for="api">API base URL</label>
-        <input id="api" value="http://localhost:8000" />
+  <main>
+    <section class="console bezel" aria-label="Verification input">
+      <div class="core">
+        <div class="row">
+          <div class="field">
+            <label class="flabel" for="api">API base URL</label>
+            <input id="api" value="http://localhost:8000" autocomplete="off" spellcheck="false" />
+          </div>
+          <div class="field" style="max-width:190px">
+            <label class="flabel" for="judge">Judge</label>
+            <select id="judge">
+              <option value="mock">mock · offline</option>
+              <option value="gemini">gemini · real NLI</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label class="flabel" for="answer">Answer under review</label>
+          <textarea id="answer" rows="4" placeholder="Paste the AI answer to verify..."></textarea>
+        </div>
+        <div class="field">
+          <label class="flabel" for="sources">Sources · one per line</label>
+          <textarea id="sources" rows="4" placeholder="One source / document per line..."></textarea>
+        </div>
+        <div class="toolbar">
+          <button class="btn" id="run" type="button">
+            Appraise
+            <span class="arrow" aria-hidden="true">
+              <svg viewBox="0 0 16 16" fill="none"><path d="M3 8h9M8.5 4l4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+          </button>
+          <button class="btn ghost" id="example" type="button">Load example</button>
+          <span class="status" id="status" role="status" aria-live="polite"></span>
+        </div>
+        <div class="err" id="error" role="alert"></div>
       </div>
-      <div style="max-width:180px">
-        <label for="judge">Judge</label>
-        <select id="judge">
-          <option value="mock">mock (offline)</option>
-          <option value="gemini">gemini (real NLI)</option>
-        </select>
-      </div>
-    </div>
-    <div style="margin-top:14px">
-      <label for="answer">Answer under review</label>
-      <textarea id="answer" rows="4" placeholder="Paste the AI answer to verify..."></textarea>
-    </div>
-    <div style="margin-top:14px">
-      <label for="sources">Sources (one per line)</label>
-      <textarea id="sources" rows="4" placeholder="One source / document per line..."></textarea>
-    </div>
-    <div class="toolbar">
-      <button id="run">Appraise</button>
-      <button class="ghost" id="example">Load example</button>
-      <span id="status" class="muted"></span>
-    </div>
-    <div id="error" class="err"></div>
-  </div>
+    </section>
 
-  <div class="card" id="result" style="display:none">
-    <div class="verdict">
-      <span id="verdictBadge" class="badge">—</span>
-      <div class="gauge">
-        <div class="bar"><div id="fill" class="fill"></div></div>
-        <div class="lbl"><span>groundedness</span><span id="gaugePct">0%</span></div>
+    <section class="verdict bezel" id="result" hidden aria-label="Verification result">
+      <div class="core">
+        <div class="verdict-hero">
+          <div class="verdict-left">
+            <p class="kicker">Verdict</p>
+            <div class="verdict-badge" id="verdictBadge">—</div>
+            <div class="takeaway" id="takeaway"></div>
+          </div>
+          <div class="groundedness">
+            <div class="g-num"><span class="g-num-val" id="gNumVal">0</span><span class="g-pct">%</span></div>
+            <div class="g-label">Groundedness</div>
+            <div class="gauge"><div class="bar"><div class="fill" id="fill"></div></div></div>
+          </div>
+        </div>
+        <div class="stats" id="stats"></div>
+        <div class="claims" id="claims"></div>
+        <details class="audit">
+          <summary>Raw audit trail</summary>
+          <pre id="json"></pre>
+        </details>
       </div>
-    </div>
-    <div class="stats" id="stats"></div>
-    <div class="takeaway" id="takeaway"></div>
-    <div id="claims"></div>
-    <details>
-      <summary>Raw audit trail (JSON)</summary>
-      <pre id="json"></pre>
-    </details>
-  </div>
+    </section>
+  </main>
 
   <footer>
-    Appraisal · built for the Catalyst Fund — Research Software in the Age of AI ·
-    every verdict traceable to a source snippet.
+    Appraisal · built for the Catalyst Fund — Research Software in the Age of AI ·<br />
+    every verdict traceable to a source snippet · <a href="https://github.com/theoldestdream1/appraisal" target="_blank" rel="noopener">source on GitHub</a>
   </footer>
 </div>
 
 <script>
 const $ = (id) => document.getElementById(id);
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-// Resolve + validate the API base URL. Only http(s) is allowed (blocks
-// javascript:/data: style schemes). Defaults to same-origin when the dashboard
-// is served by the API itself, else localhost. Asks for explicit confirmation on
-// a non-local host so a user never silently ships their answer/sources to an
-// arbitrary server. Returns the cleaned base, or null if invalid/declined.
+/* Resolve + validate the API base URL. Only http(s) is allowed (blocks
+   javascript:/data: style schemes). Defaults to same-origin when the dashboard
+   is served by the API itself, else localhost. Asks for explicit confirmation on
+   a non-local host so a user never silently ships their answer/sources to an
+   arbitrary server. Returns the cleaned base, or null if invalid/declined. */
 function resolveApiBase(raw) {
   let base = (raw || "").trim().replace(/\/+$/, "");
   if (!base) base = "http://localhost:8000";
@@ -166,8 +322,7 @@ function resolveApiBase(raw) {
   return base;
 }
 
-// Default the API field to same-origin when the dashboard is served over http(s),
-// else keep the localhost default from the markup.
+/* Default the API field to same-origin when served over http(s), else keep localhost. */
 (function initApiBase() {
   const el = $("api");
   if (el && (window.location.protocol === "http:" || window.location.protocol === "https:")) {
@@ -190,27 +345,64 @@ $("example").onclick = () => {
   $("error").textContent = "";
 };
 
-$("run").onclick = async () => {
+/* Magnetic button: translate toward cursor on hover (transform-only, <300ms). */
+const runBtn = $("run");
+if (!reduceMotion) {
+  runBtn.addEventListener("mousemove", (e) => {
+    const r = runBtn.getBoundingClientRect();
+    const mx = e.clientX - r.left - r.width / 2;
+    const my = e.clientY - r.top - r.height / 2;
+    runBtn.style.setProperty("--mx", (mx * 0.12).toFixed(1) + "px");
+    runBtn.style.setProperty("--my", (my * 0.18).toFixed(1) + "px");
+  });
+  runBtn.addEventListener("mouseleave", () => {
+    runBtn.style.setProperty("--mx", "0px");
+    runBtn.style.setProperty("--my", "0px");
+  });
+}
+
+/* Staggered claim reveal — IntersectionObserver, never scroll listeners. */
+const revealObserver = ("IntersectionObserver" in window)
+  ? new IntersectionObserver((entries) => {
+      entries.forEach((en) => {
+        if (en.isIntersecting) { en.target.classList.add("in"); revealObserver.unobserve(en.target); }
+      });
+    }, { threshold: 0.15, rootMargin: "0px 0px -40px 0px" })
+  : null;
+
+/* Hero count-up for the groundedness number (rAF, easeOutCubic). */
+function countUp(el, target, dur = 950) {
+  if (reduceMotion || target <= 0) { el.textContent = String(Math.round(target)); return; }
+  let start = null;
+  function tick(now) {
+    if (start === null) start = now;   // anchor to the first rAF timestamp — rAF can hand back a time older than performance.now(), which made t negative
+    const t = Math.max(0, Math.min(1, (now - start) / dur));
+    const e = 1 - Math.pow(1 - t, 3);
+    el.textContent = String(Math.round(target * e));
+    if (t < 1) requestAnimationFrame(tick); else el.textContent = String(Math.round(target));
+  }
+  requestAnimationFrame(tick);
+}
+
+runBtn.onclick = async () => {
   const answer = $("answer").value.trim();
   const sources = $("sources").value.split("\n").map(s => s.trim()).filter(Boolean);
   const judge = $("judge").value;
   $("error").textContent = "";
-  $("result").style.display = "none";
+  $("result").hidden = true;
 
   if (!answer || sources.length === 0) {
     $("error").textContent = "Enter an answer and at least one source.";
     return;
   }
-
   const api = resolveApiBase($("api").value);
   if (!api) {
     $("error").textContent = "Invalid API base URL — must be http:// or https:// (a non-local host requires confirmation).";
     return;
   }
 
-  $("run").disabled = true;
+  runBtn.disabled = true;
   $("status").innerHTML = '<span class="spin"></span>appraising…';
-
   try {
     const res = await fetch(api + "/appraise", {
       method: "POST",
@@ -226,45 +418,79 @@ $("run").onclick = async () => {
     $("error").textContent = "Could not reach the API at " + api +
       ". Start it with:  uvicorn api:app --port 8000   (" + e.message + ")";
   } finally {
-    $("run").disabled = false;
+    runBtn.disabled = false;
   }
 };
 
 function render(d) {
-  $("result").style.display = "block";
+  const result = $("result");
+  result.classList.remove("revealed");
+  result.hidden = false;
+  void result.offsetWidth;            // reflow → re-trigger the reveal each run
+  result.classList.add("revealed");
+
+  /* kinetic verdict badge */
   const badge = $("verdictBadge");
   badge.textContent = d.verdict;
-  badge.className = "badge " + d.verdict;
+  badge.className = "verdict-badge " + String(d.verdict).toLowerCase();
+  void badge.offsetWidth;
+  badge.classList.add("pop");
 
-  // Clamp to 0-100 and coerce to a number so a malformed/out-of-range
-  // groundedness value can never push the gauge bar outside its track.
+  /* groundedness hero — clamp 0-100 so a malformed value can't break the gauge */
   const pct = Math.max(0, Math.min(100, Math.round((Number(d.groundedness) || 0) * 100)));
-  $("fill").style.width = pct + "%";
-  $("gaugePct").textContent = pct + "%";
+  const gNum = $("gNumVal");
+  gNum.className = "g-num-val " + String(d.verdict).toLowerCase();
+  countUp(gNum, pct);
+  const fill = $("fill");
+  fill.style.width = "0%";
+  void fill.offsetWidth;
+  fill.style.width = pct + "%";       // CSS spring transition animates the fill
 
+  /* stats */
   $("stats").innerHTML =
-    `<span><b>${d.n_claims}</b> claims</span>` +
-    `<span><b style="color:var(--green)">${d.n_supported}</b> supported</span>` +
-    `<span><b style="color:var(--red)">${d.n_contradicted}</b> contradicted</span>` +
-    `<span><b style="color:var(--gray)">${d.n_unverifiable}</b> unverifiable</span>`;
+    `<span class="stat"><b>${d.n_claims}</b>claims</span>` +
+    `<span class="stat ok"><b>${d.n_supported}</b>supported</span>` +
+    `<span class="stat bad"><b>${d.n_contradicted}</b>contradicted</span>` +
+    `<span class="stat mute"><b>${d.n_unverifiable}</b>unverifiable</span>`;
 
+  /* takeaway */
   let take;
-  if (d.verdict === "PASS") take = "Every claim is grounded in the sources. Safe to ship.";
-  else if (d.verdict === "ESCALATE") take = `${d.n_unverifiable + d.n_contradicted} of ${d.n_claims} claims could NOT be verified (or were contradicted). Flagged for human review instead of shipping a possibly-hallucinated answer.`;
-  else take = "Too little support in the sources. The system abstains rather than guess.";
-  $("takeaway").textContent = take;
+  if (d.verdict === "PASS") take = "Every claim is grounded in the sources. <b>Safe to ship.</b>";
+  else if (d.verdict === "ESCALATE") take = `<b>${d.n_unverifiable + d.n_contradicted} of ${d.n_claims}</b> claims could NOT be verified (or were contradicted). Flagged for human review instead of shipping a possibly-hallucinated answer.`;
+  else take = "Too little support in the sources. The system <b>abstains</b> rather than guess.";
+  $("takeaway").innerHTML = take;
 
+  /* claim cards — staggered, escaped, revealed on scroll */
   const claimsEl = $("claims");
   claimsEl.innerHTML = "";
-  (d.verdicts || []).forEach(v => {
-    const div = document.createElement("div");
-    div.className = "claim";
-    div.innerHTML =
-      `<div class="top"><div class="text">${escapeHtml(v.claim)}</div>` +
-      `<span class="pill ${v.label}">${v.label}</span></div>` +
-      `<div class="meta">confidence ${Number(v.confidence).toFixed(2)} · ${escapeHtml(v.rationale || "")}</div>` +
-      (v.evidence ? `<div class="evidence">evidence: ${escapeHtml(v.evidence)}</div>` : "");
-    claimsEl.appendChild(div);
+  (d.verdicts || []).forEach((v, i) => {
+    const card = document.createElement("div");
+    card.className = "claim";
+    if (!reduceMotion) card.style.transitionDelay = (i * 70) + "ms";
+    card.innerHTML =
+      `<div class="claim-core">` +
+        `<div class="claim-top"><div class="claim-text">${escapeHtml(v.claim)}</div>` +
+        `<span class="pill ${v.label}">${v.label}</span></div>` +
+        `<div class="claim-meta">confidence <b>${Number(v.confidence).toFixed(2)}</b> · ${escapeHtml(v.rationale || "")}</div>` +
+        (v.evidence ? `<div class="claim-evidence">${escapeHtml(v.evidence)}</div>` : "") +
+      `</div>`;
+    claimsEl.appendChild(card);
+    if (reduceMotion) {
+      card.classList.add("in");
+    } else {
+      // Reveal in-viewport claims via a synchronous layout check (doesn't rely
+      // on IntersectionObserver's render frame, so they can never get stuck
+      // invisible); below-fold claims reveal on scroll via IO.
+      const r = card.getBoundingClientRect();
+      if (r.top < window.innerHeight && r.bottom > 0) {
+        void card.offsetWidth;              // commit the opacity-0 state so the fade transitions
+        card.classList.add("in");
+      } else if (revealObserver) {
+        revealObserver.observe(card);
+      } else {
+        card.classList.add("in");
+      }
+    }
   });
 
   $("json").textContent = JSON.stringify(d, null, 2);
@@ -274,6 +500,12 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
   }[c]));
+}
+
+/* Reviewer-friendly one-click demo: open with ?demo to auto-run the example. */
+if (/[?&]demo\b/.test(location.search)) {
+  $("example").click();
+  setTimeout(() => runBtn.click(), 80);
 }
 </script>
 </body>
